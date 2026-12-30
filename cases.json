@@ -1,0 +1,122 @@
+{
+  "model": "https://huggingface.co/scrollprize/ink_9um/blob/7109667e2607db1b90c37c8b09cb876ea7fe7bb1/hybrid_3d2d-seed42/step-075000.pth",
+  "checkpoint_sha256": "e635558ae6a1a807a7e5ec1e83adfd45bc3c0ac53883ea43f1d4e085d62a9cab",
+  "cases": {
+    "139": {
+      "source": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0139/segments/20260112000000-w043_2026011217/surface-volumes/9.362um-1.2m-113keV-volume-20250728140407.zarr/",
+      "shape_zyx": [
+        28,
+        6120,
+        8120
+      ],
+      "roi": [
+        2816,
+        3072,
+        3840,
+        4096
+      ],
+      "archived_tiff_sha256": {
+        "ink.tif": "dd555f3749b412c03dc5c9b299fdf6a7f3aa96e8ac14e66037ff419c3b20dff3",
+        "ink_reverse.tif": "5552d340fd0076db58106e8c16d6f7b1e83ebc5903daa2f6542acc59c600bfd5"
+      }
+    },
+    "841": {
+      "source": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0841/segments/20260220214732-auto_grown_20260220144552896/surface-volumes/9.366um-1.2m-113keV-volume-20250821151531.zarr/",
+      "shape_zyx": [
+        28,
+        4640,
+        4720
+      ],
+      "roi": [
+        2176,
+        2432,
+        2176,
+        2432
+      ],
+      "archived_tiff_sha256": {
+        "ink.tif": "e13ecddd50efdb524a1e666cd64401e51493d5ea1c4f6ddd407015423e759e9e",
+        "ink_reverse.tif": "d4e943be4f81130e95f0f666ee2e725b007892515f5ae34b07cd8acecdcab5b7"
+      }
+    },
+    "306B": {
+      "source": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0306B/segments/20261028110559-w074own_touchup_V5Rc/surface-volumes/8.64um-1.2m-116keV-volume-20250521133212.zarr/",
+      "shape_zyx": [
+        31,
+        4540,
+        7360
+      ],
+      "roi": [
+        2048,
+        2432,
+        3456,
+        3840
+      ],
+      "archived_tiff_sha256": {
+        "ink.tif": "63c4ae5eed0916c33a9fd6735e263ddb74aa2de0f16369c4ea9e9dd00c7bc376",
+        "ink_reverse.tif": "2d3f62cf30da76cb2d3d2a46f9b9e31276ed69a5c08ffab07a540946d6f6f28c"
+      }
+    },
+    "1447": {
+      "source": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc1447/segments/20250502180708-auto_grown_20250502160708188/surface-volumes/8.64um-1.2m-116keV-volume-20250521151220.zarr/",
+      "shape_zyx": [
+        31,
+        2660,
+        3540
+      ],
+      "roi": [
+        128,
+        512,
+        1152,
+        1536
+      ],
+      "archived_tiff_sha256": {
+        "ink.tif": "ea93ee8d6201efbb320134e20b9e79124bdc27adecc9fa5bf89355b68222b984",
+        "ink_reverse.tif": "5e9e04adfc09cb71fc1fc52d2ae5837230c88c0ad4bcaf502884a5e485cffd44"
+      }
+    },
+    "211": {
+      "source": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0211/segments/20261028201525-crop1711-lines123-v9/surface-volumes/9.362um-1.2m-113keV-volume-20250821151803.zarr/",
+      "shape_zyx": [
+        28,
+        1720,
+        6000
+      ],
+      "roi": [
+        768,
+        1024,
+        2816,
+        3072
+      ],
+      "archived_tiff_sha256": {
+        "ink.tif": "00c6ee34d5f9de2c3c2c37f563d1f5f82e0b48631bb9496abd1ca9c277a42f46",
+        "ink_reverse.tif": "89fe83c5dec46843b37c92785b230a4491cd7a0835d9ed463805a994025d9e40"
+      }
+    },
+    "814": {
+      "source": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0814/segments/20260225160055-auto_grown_20260225160055913/surface-volumes/9.362um-1.2m-113keV-volume-20250804134230.zarr/",
+      "shape_zyx": [
+        28,
+        660,
+        660
+      ],
+      "roi": null,
+      "archived_tiff_sha256": {
+        "ink.tif": "7552c6b634f4376a63476f536505bcac2cedb3964e1d5c5f94c66da9c14cc13d",
+        "ink_reverse.tif": "bf1c4437d3214f162e55ff88ebfb44680447d88e3cd00e1fd94583f83375be9c"
+      }
+    },
+    "800": {
+      "source": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc0800/segments/20251029010146-auto_grown_20251029010146642/surface-volumes/8.64um-1.2m-116keV-volume-20250521135224.zarr/",
+      "shape_zyx": [
+        31,
+        980,
+        980
+      ],
+      "roi": null,
+      "archived_tiff_sha256": {
+        "ink.tif": "c2ece8617b15af8f9efde9a2b39346f5ed43c2a7a2da2992c705effd5ab65acc",
+        "ink_reverse.tif": "13c0f5c0eff7993457df9b944e98dd1f40ef5572011108577b15af9c36c2ee1d"
+      }
+    }
+  }
+}

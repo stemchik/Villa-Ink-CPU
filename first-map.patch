@@ -1,0 +1,246 @@
+--- a/vesuvius/src/vesuvius/ink_detection/inference/inference_runtime.py
++++ b/vesuvius/src/vesuvius/ink_detection/inference/inference_runtime.py
+@@ -9,8 +9,6 @@
+ 
+ import torch
+ from torch import nn
+-from torch._dynamo.exc import BackendCompilerFailed
+-from torch._inductor.exc import TritonMissing
+ 
+ from vesuvius.ink_detection.models.input_padding import center_pad_input_depth
+ from vesuvius.models.utilities.compilation import has_triton
+@@ -176,6 +174,10 @@
+         compiled_model = self._compiled_model
+         if compiled_model is None:
+             return self.model(*args, **kwargs)
++        # Importing these exception types initializes the compiler stack.
++        from torch._dynamo.exc import BackendCompilerFailed
++        from torch._inductor.exc import TritonMissing
++
+         try:
+             return compiled_model(*args, **kwargs)
+         except (BackendCompilerFailed, TritonMissing) as exc:
+--- a/vesuvius/src/vesuvius/models/build/build_network_from_config.py
++++ b/vesuvius/src/vesuvius/models/build/build_network_from_config.py
+@@ -55,10 +55,8 @@
+ from .activations import SwiGLUBlock, GLUBlock
+ from .simple_conv_blocks import ConvDropoutNormReLU
+ from .guidance import TokenBook3D
+-from .primus_wrapper import PrimusEncoder, PrimusDecoder
+ from .mednext.factory import get_mednext_v1_config
+ from .mednext_wrapper import MedNeXtEncoder, MedNeXtDecoder
+-from .pretrained_backbones.dinov2 import build_dinov2_backbone, build_dinov2_decoder
+ 
+ 
+ class LearnedMLPZProjection(nn.Module):
+@@ -868,6 +866,8 @@
+             return
+ 
+         input_shape = tuple(model_config.get("input_shape", self.patch_size))
++        from .pretrained_backbones.dinov2 import build_dinov2_backbone
++
+         self.guide_backbone = build_dinov2_backbone(
+             self.guide_backbone_name,
+             input_channels=self.in_channels,
+@@ -1022,13 +1022,10 @@
+                 compiled_modules.append(f"guide_projector:{stage_key}")
+         return compiled_modules
+ 
+-    @torch.compiler.disable(reason="guided backbone compile failure")
+     def _compute_guide_features(self, x):
+-        if self.guide_freeze:
+-            with torch.inference_mode():
+-                frozen_features = self.guide_backbone(x)[0]
+-            return frozen_features.clone()
+-        return self.guide_backbone(x)[0]
++        from ._guidance_ops import _compute_guide_features
++
++        return _compute_guide_features(self, x)
+ 
+     def _build_direct_segmentation_outputs(self, x):
+         if not self._guide_uses_direct_segmentation():
+@@ -1055,21 +1052,10 @@
+                 results[self.direct_segmentation_target_name] = activation_fn(logits)
+         return results, {"guide_mask": guide_mask}
+ 
+-    @torch.compiler.disable(reason="guided backbone compile failure")
+     def _apply_input_guidance(self, x):
+-        if not self.guide_enabled:
+-            return x, {}
+-
+-        guide_features = self._compute_guide_features(x)
+-        token_mask = self._sample_guide_token_mask(guide_features)
+-        guide_mask = self.guide_tokenbook(guide_features, token_mask=token_mask)
+-        guide_for_input = F.interpolate(
+-            guide_mask,
+-            size=x.shape[2:],
+-            mode="trilinear",
+-            align_corners=False,
+-        )
+-        return x * guide_for_input, {"guide_mask": guide_mask}
++        from ._guidance_ops import _apply_input_guidance
++
++        return _apply_input_guidance(self, x)
+ 
+     def _get_encoder_stage_shapes(self, input_spatial_shape):
+         current_shape = [int(v) for v in input_spatial_shape]
+@@ -1082,51 +1068,19 @@
+             stage_shapes.append(tuple(current_shape))
+         return stage_shapes
+ 
+-    @torch.compiler.disable(reason="guided backbone compile failure")
+     def _build_encoder_feature_guidance(self, x):
+-        if not self._guide_uses_encoder_feature_gating():
+-            return {}, {}
+-
+-        guide_features = self._compute_guide_features(x)
+-        token_mask = self._sample_guide_token_mask(guide_features)
+-        stage_shapes = self._get_encoder_stage_shapes(x.shape[2:])
+-
+-        feature_gates = {}
+-        aux_outputs = {}
+-        for stage_idx, stage_key in enumerate(self.guide_stage_keys or []):
+-            stage_guide = self.guide_stage_tokenbooks[stage_key](guide_features, token_mask=token_mask)
+-            target_shape = stage_shapes[stage_idx]
+-            if stage_guide.shape[2:] != target_shape:
+-                stage_guide = F.interpolate(
+-                    stage_guide,
+-                    size=target_shape,
+-                    mode="trilinear",
+-                    align_corners=False,
+-                )
+-            feature_gates[stage_key] = stage_guide
+-            aux_outputs[stage_key] = stage_guide
+-        return feature_gates, aux_outputs
+-
+-    @torch.compiler.disable(reason="guided backbone compile failure")
++        from ._guidance_ops import _build_encoder_feature_guidance
++
++        return _build_encoder_feature_guidance(self, x)
++
+     def _build_skip_concat_features(self, x, encoder_features):
+-        if not self._guide_uses_skip_feature_concat():
+-            return encoder_features, {}
+-
+-        guide_features = self._compute_guide_features(x)
+-        augmented_features = []
+-        for stage_idx, (stage_key, stage_feature) in enumerate(zip(self.guide_stage_keys or [], encoder_features)):
+-            projected = self.guide_skip_projectors[stage_key](guide_features)
+-            if projected.shape[2:] != stage_feature.shape[2:]:
+-                projected = F.interpolate(
+-                    projected,
+-                    size=stage_feature.shape[2:],
+-                    mode="trilinear",
+-                    align_corners=False,
+-                )
+-            augmented_features.append(torch.cat([stage_feature, projected], dim=1))
+-        return augmented_features, {}
++        from ._guidance_ops import _build_skip_concat_features
++
++        return _build_skip_concat_features(self, x, encoder_features)
+     
+     def _init_pretrained_backbone(self, mgr, model_config):
++        from .pretrained_backbones.dinov2 import build_dinov2_backbone, build_dinov2_decoder
++
+         print(f"--- Initializing pretrained backbone '{self.pretrained_backbone}' ---")
+         input_shape = tuple(model_config.get("input_shape", self.patch_size))
+         decoder_type = model_config.get("pretrained_decoder_type", "primus_patch_decode")
+@@ -1372,6 +1326,8 @@
+         """
+         Initialize Primus transformer architecture.
+         """
++        from .primus_wrapper import PrimusEncoder, PrimusDecoder
++
+         print(f"--- Initializing Primus architecture ---")
+         
+         # Extract Primus variant (S, B, M, L) from architecture_type
+@@ -1574,6 +1530,8 @@
+         # Get features from encoder (works for both U-Net and Primus)
+         # For MAE training with Primus, we need to get the mask
+         if return_mae_mask:
++            from .primus_wrapper import PrimusEncoder
++
+             # MAE training requires mask from the encoder
+             if not isinstance(self.shared_encoder, PrimusEncoder):
+                 raise RuntimeError(
+diff --git a/vesuvius/src/vesuvius/models/build/_guidance_ops.py b/vesuvius/src/vesuvius/models/build/_guidance_ops.py
+new file mode 100644
+--- /dev/null
++++ b/vesuvius/src/vesuvius/models/build/_guidance_ops.py
+@@ -0,0 +1,76 @@
++"""Guidance-only operations. Load the compiler decorators only for guided networks."""
++
++import torch
++import torch.nn.functional as F
++
++
++@torch.compiler.disable(reason="guided backbone compile failure")
++def _compute_guide_features(self, x):
++    if self.guide_freeze:
++        with torch.inference_mode():
++            frozen_features = self.guide_backbone(x)[0]
++        return frozen_features.clone()
++    return self.guide_backbone(x)[0]
++
++
++@torch.compiler.disable(reason="guided backbone compile failure")
++def _apply_input_guidance(self, x):
++    if not self.guide_enabled:
++        return x, {}
++
++    guide_features = self._compute_guide_features(x)
++    token_mask = self._sample_guide_token_mask(guide_features)
++    guide_mask = self.guide_tokenbook(guide_features, token_mask=token_mask)
++    guide_for_input = F.interpolate(
++        guide_mask,
++        size=x.shape[2:],
++        mode="trilinear",
++        align_corners=False,
++    )
++    return x * guide_for_input, {"guide_mask": guide_mask}
++
++
++@torch.compiler.disable(reason="guided backbone compile failure")
++def _build_encoder_feature_guidance(self, x):
++    if not self._guide_uses_encoder_feature_gating():
++        return {}, {}
++
++    guide_features = self._compute_guide_features(x)
++    token_mask = self._sample_guide_token_mask(guide_features)
++    stage_shapes = self._get_encoder_stage_shapes(x.shape[2:])
++
++    feature_gates = {}
++    aux_outputs = {}
++    for stage_idx, stage_key in enumerate(self.guide_stage_keys or []):
++        stage_guide = self.guide_stage_tokenbooks[stage_key](guide_features, token_mask=token_mask)
++        target_shape = stage_shapes[stage_idx]
++        if stage_guide.shape[2:] != target_shape:
++            stage_guide = F.interpolate(
++                stage_guide,
++                size=target_shape,
++                mode="trilinear",
++                align_corners=False,
++            )
++        feature_gates[stage_key] = stage_guide
++        aux_outputs[stage_key] = stage_guide
++    return feature_gates, aux_outputs
++
++
++@torch.compiler.disable(reason="guided backbone compile failure")
++def _build_skip_concat_features(self, x, encoder_features):
++    if not self._guide_uses_skip_feature_concat():
++        return encoder_features, {}
++
++    guide_features = self._compute_guide_features(x)
++    augmented_features = []
++    for stage_idx, (stage_key, stage_feature) in enumerate(zip(self.guide_stage_keys or [], encoder_features)):
++        projected = self.guide_skip_projectors[stage_key](guide_features)
++        if projected.shape[2:] != stage_feature.shape[2:]:
++            projected = F.interpolate(
++                projected,
++                size=stage_feature.shape[2:],
++                mode="trilinear",
++                align_corners=False,
++            )
++        augmented_features.append(torch.cat([stage_feature, projected], dim=1))
++    return augmented_features, {}
